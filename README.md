@@ -6,6 +6,7 @@ Agent Airlock gives AI agents write access to production PostgreSQL without trus
 
 - Live demo: `LIVE_URL` (no login)
 - Demo video: `VIDEO_URL`
+- Source: https://github.com/gabriel-garcia-30/agent-airlock
 - Built for the [Zyrelyx Global AI Hackathon](https://zyrelyx-global-ai-hackathon.devpost.com/), December 2026.
 
 ## Why
