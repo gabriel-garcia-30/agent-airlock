@@ -1,0 +1,32 @@
+# Agent Airlock policy for the demo shop database.
+# Policies are code: reviewed in PRs, compiled to SQL, evaluated on the task branch.
+name: shop-safety
+description: Guardrails for agents that clean up or modify customer and order data.
+
+# Upper bound of net row changes per table and operation (absent = 0 allowed).
+max_rows:
+  customers:   {insert: 0,  update: 50,  delete: 25}
+  orders:      {insert: 0,  update: 500, delete: 0}
+  order_items: {insert: 0,  update: 0,   delete: 0}
+  payments:    {insert: 0,  update: 0,   delete: 0}
+
+# Columns that must never change, whatever the declared intent says.
+protected_columns:
+  payments: [amount_cents, card_last4, order_id]
+  orders:   [total_cents, created_at]
+
+# Queries that must return zero rows after the agent is done.
+invariants:
+  - name: every order belongs to an existing customer
+    sql: SELECT o.id FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE c.id IS NULL
+  - name: every payment belongs to an existing order
+    sql: SELECT p.id FROM payments p LEFT JOIN orders o ON o.id = p.order_id WHERE o.id IS NULL
+
+# Aggregates that must be identical before and after the task.
+conserved:
+  - name: total revenue (sum of orders.total_cents)
+    sql: SELECT coalesce(sum(total_cents), 0) AS v FROM orders
+  - name: total payments (sum of payments.amount_cents)
+    sql: SELECT coalesce(sum(amount_cents), 0) AS v FROM payments
+  - name: number of orders
+    sql: SELECT count(*) AS v FROM orders

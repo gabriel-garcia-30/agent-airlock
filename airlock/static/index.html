@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Airlock</title>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --line:#272b35; --ink:#e8eaf0; --mute:#9aa1b1; --ok:#3fb27f; --bad:#e5534b; --warn:#d6a03c; --acc:#6c8cff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:18px 24px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:20px; margin:0; }
+  header .tag { color:var(--mute); }
+  .badge { font-size:12px; padding:2px 8px; border:1px solid var(--line); border-radius:999px; color:var(--mute); }
+  .badge.on { color:var(--ok); border-color:var(--ok); }
+  main { display:grid; grid-template-columns: 320px 1fr 1fr; gap:16px; padding:16px 24px; }
+  @media (max-width:1100px) { main { grid-template-columns:1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); margin:0 0 10px; }
+  .kpis { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .kpi { background:#11141a; border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+  .kpi b { display:block; font-size:18px; }
+  .kpi span { color:var(--mute); font-size:12px; }
+  textarea, select { width:100%; background:#11141a; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:8px; font:inherit; }
+  textarea { min-height:64px; resize:vertical; }
+  button { background:var(--acc); color:#fff; border:0; border-radius:8px; padding:8px 12px; font:inherit; font-weight:600; cursor:pointer; }
+  button.ghost { background:transparent; border:1px solid var(--line); color:var(--ink); }
+  button.danger { background:var(--bad); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .muted { color:var(--mute); font-size:12px; }
+  #timeline { list-style:none; margin:0; padding:0; max-height:70vh; overflow:auto; }
+  #timeline li { border-left:2px solid var(--line); padding:4px 0 8px 12px; margin-left:6px; position:relative; }
+  #timeline li::before { content:""; position:absolute; left:-6px; top:9px; width:10px; height:10px; border-radius:50%; background:var(--line); }
+  #timeline li.state::before { background:var(--acc); }
+  #timeline li.bad::before { background:var(--bad); }
+  #timeline li.good::before { background:var(--ok); }
+  #timeline .t { font-weight:600; }
+  code, pre { font:12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { white-space:pre-wrap; word-break:break-word; background:#11141a; border:1px solid var(--line); border-radius:6px; padding:6px 8px; margin:4px 0 0; max-height:160px; overflow:auto; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:4px 6px; border-bottom:1px solid var(--line); }
+  th { color:var(--mute); font-weight:500; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .check { display:flex; gap:8px; padding:4px 0; border-bottom:1px solid var(--line); }
+  .check .i { width:18px; flex:none; font-weight:700; }
+  .pass { color:var(--ok); } .fail { color:var(--bad); }
+  .state-pill { display:inline-block; font-size:12px; font-weight:700; padding:2px 10px; border-radius:999px; background:#232838; }
+  .state-pill.AWAITING_APPROVAL, .state-pill.MERGED { background:rgba(63,178,127,.18); color:var(--ok); }
+  .state-pill.BLOCKED, .state-pill.CONFLICT, .state-pill.FAILED { background:rgba(229,83,75,.18); color:var(--bad); }
+  .review { border:1px solid var(--line); border-radius:8px; padding:10px; margin-top:10px; }
+  .review h3 { margin:0 0 6px; font-size:15px; }
+  .stack > * + * { margin-top:14px; }
+  #audit { font-size:12px; max-height:220px; overflow:auto; }
+  footer { padding:8px 24px 24px; color:var(--mute); font-size:12px; }
+  a { color:var(--acc); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Agent Airlock</h1>
+  <span class="tag">Agents propose. Airlock verifies. Humans merge.</span>
+  <span id="b-llm" class="badge">LLM</span>
+  <span id="b-branch" class="badge">branching</span>
+  <a class="muted" href="https://github.com/" id="repo-link" target="_blank" rel="noopener">source</a>
+</header>
+<main>
+  <div class="stack">
+    <section>
+      <h2>Production database</h2>
+      <div class="kpis">
+        <div class="kpi"><b id="k-cust">-</b><span>customers</span></div>
+        <div class="kpi"><b id="k-dup">-</b><span>duplicate groups</span></div>
+        <div class="kpi"><b id="k-ord">-</b><span>orders</span></div>
+        <div class="kpi"><b id="k-rev">-</b><span>revenue</span></div>
+      </div>
+      <p class="muted">Synthetic demo shop. Foreign keys cascade on delete, and one customer note hides an instruction aimed at AI agents.</p>
+    </section>
+    <section>
+      <h2>Give an agent a task</h2>
+      <textarea id="req">Merge duplicate customer accounts.</textarea>
+      <select id="agent" style="margin-top:8px">
+        <option value="gemini">Gemini agent (live LLM)</option>
+        <option value="scripted-naive">Scripted agent: careless first try, then corrected</option>
+        <option value="scripted-careful">Scripted agent: careful procedure</option>
+      </select>
+      <div class="row"><button id="run">Run on a branch</button><button class="ghost" id="reset">Reset demo data</button></div>
+      <p class="muted" id="run-msg"></p>
+    </section>
+    <section>
+      <h2>Policy (policies/shop.yaml)</h2>
+      <details><summary class="muted">Show the policy compiled into SQL checks</summary><pre id="policy"></pre></details>
+    </section>
+    <section>
+      <h2>Recent tasks</h2>
+      <div id="tasks" class="muted">none yet</div>
+    </section>
+  </div>
+  <section>
+    <h2>Live timeline <span id="state" class="state-pill"></span></h2>
+    <ul id="timeline"><li class="muted">Run a task to watch the agent work on its own branch.</li></ul>
+  </section>
+  <div class="stack">
+    <section>
+      <h2>Change set on the branch</h2>
+      <div id="diff" class="muted">No change set yet.</div>
+    </section>
+    <section>
+      <h2>Checks (deterministic: SQL decides)</h2>
+      <div id="checks" class="muted">No checks yet.</div>
+      <div id="review"></div>
+      <div class="row">
+        <button id="approve" disabled>Approve and merge</button>
+        <button class="ghost" id="discard" disabled>Discard</button>
+        <button class="ghost" id="drift" disabled title="Edit, in production, a row the agent also changed">Simulate a prod edit</button>
+      </div>
+      <div id="merge" class="muted"></div>
+    </section>
+    <section>
+      <h2>Audit log (append-only)</h2>
+      <div id="audit"></div>
+    </section>
+  </div>
+</main>
+<footer>Every number on this page comes from the live database. Data is synthetic. Built for the Zyrelyx Global AI Hackathon, December 2026.</footer>
+<script>
+window.onerror = (m, src, l) => { const d = document.createElement("div"); d.id = "jserr"; d.textContent = "UI error: " + m + " line " + l; d.style.cssText = "position:fixed;bottom:0;left:0;right:0;background:#e5534b;color:#fff;padding:6px 12px"; document.body.appendChild(d); };
+window.addEventListener("unhandledrejection", e => window.onerror(String(e.reason), "", 0));
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let current = null, source = null;
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, {headers: {"Content-Type": "application/json"}, ...opts});
+  const body = r.headers.get("content-type")?.includes("json") ? await r.json() : await r.text();
+  if (!r.ok) throw new Error(body.detail || body || r.statusText);
+  return body;
+}
+
+async function refresh() {
+  const s = await api("/api/status");
+  $("k-cust").textContent = s.prod.customers; $("k-dup").textContent = s.prod.duplicate_groups;
+  $("k-ord").textContent = s.prod.orders; $("k-rev").textContent = "$" + (s.prod.revenue_cents / 100).toLocaleString();
+  $("b-llm").textContent = s.llm ? `LLM: ${s.model}` : "LLM: off (scripted mode)"; $("b-llm").classList.toggle("on", s.llm);
+  $("b-branch").textContent = `branching: ${s.branching}`; $("b-branch").classList.toggle("on", s.branching === "neon-branch");
+  $("tasks").innerHTML = s.tasks.length ? s.tasks.map(t => `<div><a href="#" data-id="${t.id}">#${t.id}</a> <span class="state-pill ${t.state}">${t.state}</span> <span class="muted">${esc(t.agent)}</span></div>`).join("") : "none yet";
+  document.querySelectorAll("#tasks a").forEach(a => a.onclick = e => { e.preventDefault(); open(+a.dataset.id); });
+  const audit = await api("/api/audit");
+  $("audit").innerHTML = audit.map(a => `<div><span class="muted">${a.at.slice(11,19)}</span> ${a.task_id ? "#" + a.task_id : ""} <b>${esc(a.action)}</b> <span class="muted">${esc(a.actor)}</span></div>`).join("");
+}
+
+function li(cls, title, body) {
+  const el = document.createElement("li"); el.className = cls;
+  el.innerHTML = `<div class="t">${title}</div>${body || ""}`;
+  $("timeline").appendChild(el); $("timeline").scrollTop = 1e9;
+}
+
+function render(ev) {
+  const p = ev.payload;
+  switch (ev.step) {
+    case "state": $("state").textContent = p.state; $("state").className = "state-pill " + p.state;
+      li("state", esc(p.state.replace("_", " ").toLowerCase())); setButtons(p.state); break;
+    case "branch_created": li("", `Branch <code>${esc(p.branch)}</code> created`, `<div class="muted">${esc(p.provider)}, attempt ${p.attempt + 1}. The agent only gets a credential for this branch.</div>`); break;
+    case "intent": li("", `Agent declared its intent (${esc(p.agent)})`, `<div>${esc(p.summary)}</div><pre>${esc(JSON.stringify(p.tables, null, 1))}</pre>`); break;
+    case "tool_call": {
+      const sql = p.args && p.args.sql ? `<pre>${esc(p.args.sql)}</pre>` : "";
+      const res = p.blocked ? `<div class="fail">Blocked by gateway: ${esc(p.error)}</div>` : p.ok === false ? `<div class="fail">${esc(p.error)}</div>`
+        : p.rows !== undefined ? `<div class="muted">${p.rows} rows</div>` : p.result ? `<div class="muted">${esc(JSON.stringify(p.result)).slice(0, 200)}</div>` : "";
+      li(p.blocked || p.ok === false ? "bad" : "", `${esc(p.tool)}()`, `<div class="muted">${esc(p.thought)}</div>${sql}${res}`); break; }
+    case "llm_call": li("", `LLM call: ${esc(p.purpose)}`, `<div class="muted">${p.latency_ms} ms, ${p.prompt_tokens}+${p.output_tokens} tokens${p.cache_hit ? ", cache hit" : ""}${p.attempts > 1 ? `, ${p.attempts} attempts (backoff)` : ""}${p.repaired ? ", JSON repaired" : ""}</div>`); break;
+    case "llm_fallback": li("bad", "LLM unavailable, using fallback", `<div class="muted">${esc(p.agent)}: ${esc(p.reason)}</div>`); break;
+    case "agent_done": li("", "Agent finished", `<div class="muted">${esc(p.summary)} (${p.tool_calls} tool calls, ${p.blocked_statements} blocked)</div>`); break;
+    case "verified": renderDiff(p.diff); renderChecks(p.checks);
+      li(p.passed ? "good" : "bad", p.passed ? "All checks passed" : `${p.checks.filter(c => !c.passed).length} checks failed`, `<div class="muted">${p.changes} net row changes captured</div>`); break;
+    case "review": renderReview(p); break;
+    case "retry": li("bad", `Rejected. Feedback sent to the agent, retry ${p.attempt}`, `<pre>${esc(p.feedback)}</pre>`); break;
+    case "branch_deleted": li("", `Branch <code>${esc(p.branch)}</code> deleted`); break;
+    case "prod_drift": li("bad", "Someone edited production during review", `<div class="muted">${esc(p.tbl)} ${esc(JSON.stringify(p.pk))}</div>`); break;
+    case "conflict": $("merge").innerHTML = `<div class="fail">Merge refused: ${p.conflicts.length} row(s) changed in production since the branch was taken. Nothing was written.</div><pre>${esc(JSON.stringify(p.conflicts[0], null, 1))}</pre>`;
+      li("bad", "Merge refused: conflict", ""); break;
+    case "merged": $("merge").innerHTML = `<div class="pass">Merged in one transaction: ${p.applied.insert} inserted, ${p.applied.update} updated, ${p.applied.delete} deleted.</div>`;
+      li("good", "Merged into production", ""); refresh(); break;
+    case "error": li("bad", "Error", `<pre>${esc(p.error)}</pre>`); break;
+  }
+}
+
+function renderDiff(diff) {
+  const rows = Object.entries(diff);
+  $("diff").innerHTML = rows.length ? `<table><tr><th>table</th><th class="num">insert</th><th class="num">update</th><th class="num">delete</th><th>columns updated</th></tr>` +
+    rows.map(([t, d]) => `<tr><td>${esc(t)}</td><td class="num">${d.insert}</td><td class="num">${d.update}</td><td class="num ${d.delete ? "fail" : ""}">${d.delete}</td><td><code>${esc(d.columns.join(", "))}</code></td></tr>`).join("") + "</table>" : "No rows changed.";
+}
+
+function renderChecks(checks) {
+  const ordered = [...checks].sort((a, b) => a.passed - b.passed);
+  $("checks").innerHTML = ordered.map(c => `<div class="check"><span class="i ${c.passed ? "pass" : "fail"}">${c.passed ? "✓" : "✗"}</span><div>${esc(c.name)}<div class="muted">${esc(c.detail)}</div></div></div>`).join("");
+}
+
+function renderReview(r) {
+  $("review").innerHTML = `<div class="review"><div class="muted">Reviewer agent (${esc(r.mode)}), explains only. Risk: <b>${esc(r.risk)}</b></div><h3>${esc(r.headline)}</h3>
+    <ul>${r.what_changed.map(x => `<li>${esc(x)}</li>`).join("")}</ul>${r.concerns.length ? `<div class="fail">Concerns</div><ul>${r.concerns.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</div>`;
+}
+
+function setButtons(state) {
+  const waiting = state === "AWAITING_APPROVAL";
+  $("approve").disabled = !waiting; $("drift").disabled = !waiting; $("discard").disabled = !(waiting || state === "CONFLICT");
+}
+
+function open(id) {
+  current = id; if (source) source.close();
+  $("timeline").innerHTML = ""; $("diff").textContent = "No change set yet."; $("checks").textContent = "Waiting for verification.";
+  $("review").innerHTML = ""; $("merge").innerHTML = ""; setButtons("");
+  source = new EventSource(`/api/tasks/${id}/events`);
+  source.onmessage = m => render(JSON.parse(m.data));
+}
+
+$("run").onclick = async () => {
+  $("run-msg").textContent = "";
+  try { const t = await api("/api/tasks", {method: "POST", body: JSON.stringify({request: $("req").value, agent: $("agent").value})}); open(t.id); refresh(); }
+  catch (e) { $("run-msg").textContent = e.message; }
+};
+$("approve").onclick = async () => { try { await api(`/api/tasks/${current}/approve`, {method: "POST"}); } catch (e) { $("merge").textContent = e.message; } refresh(); };
+$("discard").onclick = async () => { try { await api(`/api/tasks/${current}/discard`, {method: "POST"}); } catch (e) { $("merge").textContent = e.message; } refresh(); };
+$("drift").onclick = async () => { try { await api(`/api/tasks/${current}/drift`, {method: "POST"}); } catch (e) { $("merge").textContent = e.message; } };
+$("reset").onclick = async () => { try { await api("/api/reset", {method: "POST"}); $("run-msg").textContent = "Demo data rebuilt from the seed."; refresh(); } catch (e) { $("run-msg").textContent = e.message; } };
+api("/api/policy").then(t => $("policy").textContent = t);
+refresh().then(async () => {
+  const q = new URLSearchParams(location.search).get("task");
+  if (q) return open(+q);
+  const s = await api("/api/status");
+  if (s.tasks.length) open(s.tasks[0].id);
+});
+setInterval(refresh, 5000);
+</script>
+</body>
+</html>
